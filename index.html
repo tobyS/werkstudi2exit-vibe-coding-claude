@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wichteln - Intelligentes Geschenke-Matching</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1a472a;
+            --primary-light: #2d5a3d;
+            --accent: #c41e3a;
+            --gold: #d4af37;
+            --snow: #f8f9fa;
+            --text: #2c3e50;
+            --success: #27ae60;
+            --warning: #f39c12;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            min-height: 100vh;
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        .snowflakes {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .snowflake {
+            position: absolute;
+            top: -20px;
+            color: rgba(255, 255, 255, 0.5);
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+            }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            background: var(--snow);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            color: var(--accent);
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--primary);
+            font-size: 1rem;
+            opacity: 0.8;
+        }
+
+        .mode-toggle {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            background: #e8e8e8;
+            padding: 4px;
+            border-radius: 10px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 0.6rem 1rem;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9rem;
+        }
+
+        .mode-btn.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.4rem;
+            color: var(--primary);
+            font-size: 0.95rem;
+        }
+
+        .label-hint {
+            font-weight: 400;
+            color: #666;
+            font-size: 0.85rem;
+        }
+
+        input[type="text"],
+        textarea {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.9rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            width: 100%;
+        }
+
+        .btn-primary:hover {
+            background: #a01830;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(196, 30, 58, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: var(--primary-light);
+        }
+
+        .btn-outline {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        .btn-outline:hover {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-small {
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* Participants List */
+        .participants-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 1.5rem 0 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .participants-count {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .participants-list {
+            list-style: none;
+            margin-bottom: 1.5rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .participant-item {
+            background: white;
+            border: 1px solid #e8e8e8;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .participant-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .participant-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.5rem;
+        }
+
+        .participant-name {
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 1.1rem;
+        }
+
+        .participant-delete {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            padding: 0.25rem;
+            font-size: 1.2rem;
+            line-height: 1;
+            transition: color 0.2s;
+        }
+
+        .participant-delete:hover {
+            color: var(--accent);
+        }
+
+        .participant-details {
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .participant-details p {
+            margin-bottom: 0.3rem;
+        }
+
+        .detail-label {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.3rem;
+        }
+
+        .tag {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 0.2rem 0.6rem;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+
+        .tag.gift {
+            background: linear-gradient(135deg, var(--accent) 0%, #e74c3c 100%);
+        }
+
+        /* Results */
+        .results-intro {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            padding: 1rem;
+            background: linear-gradient(135deg, rgba(26, 71, 42, 0.1) 0%, rgba(45, 90, 61, 0.1) 100%);
+            border-radius: 12px;
+        }
+
+        .results-intro h2 {
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .match-quality-summary {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+
+        .quality-stat {
+            text-align: center;
+        }
+
+        .quality-stat .number {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .quality-stat .label {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .assignment-list {
+            list-style: none;
+            margin: 1.5rem 0;
+        }
+
+        .assignment-item {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .assignment-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .assignment-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .gift-icon {
+            font-size: 1.5rem;
+        }
+
+        .assignment-names {
+            flex: 1;
+            font-size: 1.1rem;
+        }
+
+        .giver {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .arrow {
+            color: var(--gold);
+            margin: 0 0.5rem;
+        }
+
+        .receiver {
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .match-score {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.3rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .match-score.excellent {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .match-score.good {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .match-score.fair {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .match-explanation {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            color: #555;
+            border-left: 3px solid var(--gold);
+        }
+
+        .match-explanation strong {
+            color: var(--primary);
+        }
+
+        .matching-interests {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.5rem;
+        }
+
+        /* View Toggle */
+        .view-toggle {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 0.75rem;
+            border: 2px solid var(--primary);
+            background: white;
+            color: var(--primary);
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .toggle-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Individual View */
+        .individual-view {
+            display: none;
+        }
+
+        .individual-view.active {
+            display: block;
+        }
+
+        .person-select {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            background: white;
+        }
+
+        .reveal-card {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: center;
+            margin: 1rem 0;
+            display: none;
+        }
+
+        .reveal-card.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .reveal-card .reveal-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-bottom: 0.5rem;
+        }
+
+        .reveal-card .reveal-name {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--gold);
+            margin-bottom: 1rem;
+        }
+
+        .reveal-card .reveal-hint {
+            background: rgba(255,255,255,0.15);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        .reveal-card .reveal-hint-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--gold);
+        }
+
+        /* Share Section */
+        .share-section {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .share-url {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .share-url input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .share-url button {
+            padding: 0.75rem 1rem;
+            background: var(--gold);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .share-url button:hover {
+            background: #b8962e;
+        }
+
+        /* Simple Mode */
+        .simple-mode textarea {
+            min-height: 150px;
+        }
+
+        .hint {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 0.5rem;
+        }
+
+        /* Error & Toast */
+        .error {
+            background: #fee;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .error.active {
+            display: block;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--primary);
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: transform 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.active {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+        }
+
+        .action-buttons .btn {
+            flex: 1;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .container {
+                padding: 1rem 0.75rem;
+            }
+
+            .card {
+                padding: 1.5rem;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            .mode-toggle {
+                flex-direction: column;
+            }
+
+            .view-toggle {
+                flex-direction: column;
+            }
+
+            .share-url {
+                flex-direction: column;
+            }
+
+            .share-url button {
+                width: 100%;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .match-quality-summary {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="snowflakes" id="snowflakes"></div>
+
+    <div class="container">
+        <div class="card">
+            <header>
+                <h1>Wichteln</h1>
+                <p class="subtitle">Intelligentes Geschenke-Matching</p>
+            </header>
+
+            <!-- Mode Toggle -->
+            <div class="mode-toggle" id="modeToggle">
+                <button class="mode-btn active" onclick="switchMode('smart')">
+                    Smartes Matching
+                </button>
+                <button class="mode-btn" onclick="switchMode('simple')">
+                    Einfache Zulosung
+                </button>
+            </div>
+
+            <!-- Smart Mode: Input Section -->
+            <div class="section active" id="smartInputSection">
+                <form id="participantForm" onsubmit="addParticipant(event)">
+                    <div class="form-group">
+                        <label for="personName">Name</label>
+                        <input type="text" id="personName" placeholder="z.B. Anna" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="personInterests">
+                            Interessen & Wuensche
+                            <span class="label-hint">Was mag diese Person?</span>
+                        </label>
+                        <textarea id="personInterests" placeholder="z.B. Buecher, Kochen, Yoga, Nachhaltigkeit, Pflanzen..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="personGiftIdeas">
+                            Geschenkideen
+                            <span class="label-hint">Was kann/moechte diese Person schenken?</span>
+                        </label>
+                        <textarea id="personGiftIdeas" placeholder="z.B. Selbstgemachtes, Kochrezepte, Buecher, Kreatives..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-secondary" style="width: 100%;">
+                        Teilnehmer hinzufuegen
+                    </button>
+                </form>
+
+                <div class="participants-header">
+                    <span class="participants-count" id="participantsCount">0 Teilnehmer</span>
+                    <button class="btn btn-outline btn-small" onclick="clearAllParticipants()" id="clearAllBtn" style="display: none;">
+                        Alle entfernen
+                    </button>
+                </div>
+
+                <ul class="participants-list" id="participantsList"></ul>
+
+                <div class="error" id="error"></div>
+
+                <button class="btn btn-primary" id="smartMatchBtn" onclick="generateSmartMatching()" disabled>
+                    Matching starten
+                </button>
+            </div>
+
+            <!-- Simple Mode: Input Section -->
+            <div class="section simple-mode" id="simpleInputSection">
+                <div class="form-group">
+                    <label for="simpleNames">Teilnehmer eingeben</label>
+                    <textarea id="simpleNames" placeholder="Namen eingeben, z.B.:&#10;Anna&#10;Ben&#10;Clara&#10;David"></textarea>
+                    <p class="hint">Ein Name pro Zeile (mindestens 3 Personen)</p>
+                </div>
+
+                <div class="error" id="simpleError"></div>
+
+                <button class="btn btn-primary" onclick="generateSimpleAssignments()">
+                    Zulosung starten
+                </button>
+            </div>
+
+            <!-- Results Section -->
+            <div class="section" id="resultsSection">
+                <div class="results-intro" id="resultsIntro">
+                    <h2>Matching abgeschlossen!</h2>
+                    <p>Die Zuordnungen wurden basierend auf gemeinsamen Interessen optimiert.</p>
+                    <div class="match-quality-summary" id="matchQualitySummary"></div>
+                </div>
+
+                <div class="view-toggle">
+                    <button class="toggle-btn active" onclick="toggleView('all')">
+                        Alle Zuordnungen
+                    </button>
+                    <button class="toggle-btn" onclick="toggleView('individual')">
+                        Einzelansicht
+                    </button>
+                </div>
+
+                <!-- All Assignments View -->
+                <div id="allView">
+                    <ul class="assignment-list" id="assignmentList"></ul>
+                </div>
+
+                <!-- Individual View -->
+                <div class="individual-view" id="individualView">
+                    <label for="personSelect">Wer bist du?</label>
+                    <select class="person-select" id="personSelect" onchange="revealAssignment()">
+                        <option value="">-- Name auswaehlen --</option>
+                    </select>
+                    <div class="reveal-card" id="revealCard">
+                        <div class="reveal-label">Du beschenkst:</div>
+                        <div class="reveal-name" id="revealName"></div>
+                        <div class="reveal-hint" id="revealHint">
+                            <div class="reveal-hint-title">Geschenk-Tipps:</div>
+                            <div id="revealHintContent"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="share-section">
+                    <label>Link zum Teilen (Einzelansicht)</label>
+                    <div class="share-url">
+                        <input type="text" id="shareUrl" readonly>
+                        <button onclick="copyShareUrl()">Kopieren</button>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-outline" onclick="resetApp()">
+                        Neue Runde
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            Frohe Weihnachten!
+        </footer>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // State
+        let participants = [];
+        let currentAssignments = [];
+        let currentMode = 'smart';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            createSnowflakes();
+            checkUrlForData();
+        });
+
+        function createSnowflakes() {
+            const container = document.getElementById('snowflakes');
+            const flakes = ['*'];
+            for (let i = 0; i < 25; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = flakes[0];
+                flake.style.left = Math.random() * 100 + '%';
+                flake.style.animationDuration = (Math.random() * 6 + 6) + 's';
+                flake.style.animationDelay = Math.random() * 6 + 's';
+                flake.style.fontSize = (Math.random() * 1.2 + 0.6) + 'rem';
+                container.appendChild(flake);
+            }
+        }
+
+        // Mode switching
+        function switchMode(mode) {
+            currentMode = mode;
+            const buttons = document.querySelectorAll('.mode-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+
+            if (mode === 'smart') {
+                buttons[0].classList.add('active');
+                document.getElementById('smartInputSection').classList.add('active');
+                document.getElementById('simpleInputSection').classList.remove('active');
+            } else {
+                buttons[1].classList.add('active');
+                document.getElementById('smartInputSection').classList.remove('active');
+                document.getElementById('simpleInputSection').classList.add('active');
+            }
+        }
+
+        // Parse tags from text
+        function parseTags(text) {
+            if (!text || !text.trim()) return [];
+            return text
+                .toLowerCase()
+                .split(/[,;\n]+/)
+                .map(tag => tag.trim())
+                .filter(tag => tag.length > 0);
+        }
+
+        // Add participant
+        function addParticipant(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('personName').value.trim();
+            const interests = document.getElementById('personInterests').value;
+            const giftIdeas = document.getElementById('personGiftIdeas').value;
+
+            if (!name) return;
+
+            // Check for duplicate names
+            if (participants.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+                showError('Dieser Name existiert bereits.');
+                return;
+            }
+
+            const participant = {
+                id: Date.now(),
+                name: name,
+                interests: parseTags(interests),
+                giftIdeas: parseTags(giftIdeas),
+                interestsRaw: interests,
+                giftIdeasRaw: giftIdeas
+            };
+
+            participants.push(participant);
+            hideError();
+            updateParticipantsList();
+
+            // Reset form
+            document.getElementById('participantForm').reset();
+            document.getElementById('personName').focus();
+        }
+
+        function removeParticipant(id) {
+            participants = participants.filter(p => p.id !== id);
+            updateParticipantsList();
+        }
+
+        function clearAllParticipants() {
+            if (confirm('Alle Teilnehmer entfernen?')) {
+                participants = [];
+                updateParticipantsList();
+            }
+        }
+
+        function updateParticipantsList() {
+            const list = document.getElementById('participantsList');
+            const count = document.getElementById('participantsCount');
+            const clearBtn = document.getElementById('clearAllBtn');
+            const matchBtn = document.getElementById('smartMatchBtn');
+
+            count.textContent = `${participants.length} Teilnehmer`;
+            clearBtn.style.display = participants.length > 0 ? 'inline-flex' : 'none';
+            matchBtn.disabled = participants.length < 3;
+
+            list.innerHTML = participants.map(p => `
+                <li class="participant-item">
+                    <div class="participant-header">
+                        <span class="participant-name">${escapeHtml(p.name)}</span>
+                        <button class="participant-delete" onclick="removeParticipant(${p.id})" title="Entfernen">&times;</button>
+                    </div>
+                    <div class="participant-details">
+                        ${p.interests.length > 0 ? `
+                            <p><span class="detail-label">Interessen:</span></p>
+                            <div class="tags">
+                                ${p.interests.slice(0, 5).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+                                ${p.interests.length > 5 ? `<span class="tag">+${p.interests.length - 5}</span>` : ''}
+                            </div>
+                        ` : ''}
+                        ${p.giftIdeas.length > 0 ? `
+                            <p style="margin-top: 0.5rem;"><span class="detail-label">Schenkt gern:</span></p>
+                            <div class="tags">
+                                ${p.giftIdeas.slice(0, 5).map(t => `<span class="tag gift">${escapeHtml(t)}</span>`).join('')}
+                                ${p.giftIdeas.length > 5 ? `<span class="tag gift">+${p.giftIdeas.length - 5}</span>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                </li>
+            `).join('');
+        }
+
+        // Smart Matching Algorithm
+
+        // Normalize German text: umlauts, lowercase, trim
+        function normalizeText(text) {
+            return text
+                .toLowerCase()
+                .replace(/ä/g, 'ae')
+                .replace(/ö/g, 'oe')
+                .replace(/ü/g, 'ue')
+                .replace(/ß/g, 'ss')
+                .trim();
+        }
+
+        // Extract word stem (simple German stemming)
+        function getStem(word) {
+            const normalized = normalizeText(word);
+            // Remove common German suffixes
+            return normalized
+                .replace(/(ung|heit|keit|schaft|ieren|lich|isch|haft|bar|sam|los)$/, '')
+                .replace(/(en|er|es|em|st|te|nd|ig)$/, '')
+                .replace(/(e|s|n)$/, '');
+        }
+
+        // Extract all words from a tag
+        function getWords(tag) {
+            return normalizeText(tag)
+                .split(/[\s\-_\/&]+/)
+                .filter(w => w.length > 1);
+        }
+
+        // Category synonyms for better matching
+        const categoryMap = {
+            'buch': ['buecher', 'lesen', 'literatur', 'roman', 'krimi', 'lektuere'],
+            'koch': ['kochen', 'backen', 'rezept', 'kueche', 'essen', 'kulinarisch', 'gourmet'],
+            'musik': ['musizieren', 'instrument', 'konzert', 'singen', 'melodie'],
+            'sport': ['fitness', 'bewegung', 'training', 'joggen', 'yoga', 'wandern'],
+            'kunst': ['malen', 'zeichnen', 'kreativ', 'basteln', 'handwerk', 'diy'],
+            'garten': ['pflanzen', 'blumen', 'natur', 'gruen', 'botanik'],
+            'technik': ['elektronik', 'gadget', 'computer', 'digital', 'gaming'],
+            'wellness': ['entspannung', 'spa', 'pflege', 'beauty', 'erholung'],
+            'reise': ['urlaub', 'abenteuer', 'entdecken', 'welt', 'fernweh'],
+            'film': ['kino', 'serie', 'movie', 'streaming'],
+            'spiel': ['spielen', 'brettspiel', 'game', 'gesellschaftsspiel'],
+            'foto': ['fotografie', 'kamera', 'bilder', 'fotografieren'],
+            'mode': ['kleidung', 'fashion', 'stil', 'accessoire'],
+            'schmuck': ['accessoire', 'kette', 'ring', 'armband'],
+            'tee': ['kaffee', 'getraenk', 'genuss'],
+            'wein': ['getraenk', 'genuss', 'kulinarisch'],
+            'schreib': ['schreiben', 'stift', 'papier', 'journal', 'tagebuch'],
+            'nachhaltig': ['oeko', 'bio', 'umwelt', 'gruen', 'bewusst'],
+            'selbstgemacht': ['handgemacht', 'diy', 'basteln', 'kreativ', 'handarbeit'],
+            'geschenk': ['ueberraschung', 'praesent', 'mitbringsel']
+        };
+
+        function getCategory(word) {
+            const stem = getStem(word);
+            for (const [category, synonyms] of Object.entries(categoryMap)) {
+                if (stem.includes(category) || category.includes(stem)) {
+                    return category;
+                }
+                for (const syn of synonyms) {
+                    if (stem.includes(syn) || syn.includes(stem) ||
+                        normalizeText(word).includes(syn) || syn.includes(normalizeText(word))) {
+                        return category;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function calculateMatchScore(giver, receiver) {
+            if (giver.name === receiver.name) return { score: -1000, matchingTags: [] };
+
+            let score = 0;
+            let matchingTags = [];
+
+            // Helper function to compare two tags
+            function compareTags(tag1, tag2) {
+                const words1 = getWords(tag1);
+                const stem1 = getStem(tag1);
+                const category1 = getCategory(tag1);
+                const words2 = getWords(tag2);
+                const stem2 = getStem(tag2);
+                const category2 = getCategory(tag2);
+
+                // 1. Exact match (normalized)
+                if (normalizeText(tag1) === normalizeText(tag2)) {
+                    return 15;
+                }
+                // 2. Stem match
+                if (stem1.length >= 3 && stem2.length >= 3 &&
+                    (stem1.includes(stem2) || stem2.includes(stem1))) {
+                    return 12;
+                }
+                // 3. Word overlap
+                for (const w1 of words1) {
+                    const s1 = getStem(w1);
+                    for (const w2 of words2) {
+                        const s2 = getStem(w2);
+                        if (s1.length >= 3 && s2.length >= 3 &&
+                            (s1.includes(s2) || s2.includes(s1) ||
+                             w1.includes(w2) || w2.includes(w1))) {
+                            return 10;
+                        }
+                    }
+                }
+                // 4. Category match
+                if (category1 && category2 && category1 === category2) {
+                    return 8;
+                }
+                // 5. Substring match (fallback)
+                const n1 = normalizeText(tag1);
+                const n2 = normalizeText(tag2);
+                if ((n1.length >= 4 && n2.includes(n1)) || (n2.length >= 4 && n1.includes(n2))) {
+                    return 6;
+                }
+                return 0;
+            }
+
+            // 1. Compare giver's gift ideas with receiver's interests
+            for (const giftIdea of giver.giftIdeas) {
+                for (const interest of receiver.interests) {
+                    const matchScore = compareTags(giftIdea, interest);
+                    if (matchScore > 0) {
+                        score += matchScore;
+                        if (!matchingTags.includes(interest)) {
+                            matchingTags.push(interest);
+                        }
+                    }
+                }
+            }
+
+            // 2. Compare shared interests (giver knows what receiver likes!)
+            for (const giverInterest of giver.interests) {
+                for (const receiverInterest of receiver.interests) {
+                    const matchScore = compareTags(giverInterest, receiverInterest);
+                    if (matchScore > 0) {
+                        // Shared interests get slightly lower score than direct gift->interest match
+                        score += matchScore * 0.8;
+                        if (!matchingTags.includes(receiverInterest)) {
+                            matchingTags.push(receiverInterest);
+                        }
+                    }
+                }
+            }
+
+            // Small random factor to break ties
+            score += Math.random() * 0.5;
+
+            return { score, matchingTags };
+        }
+
+        function generateSmartMatching() {
+            if (participants.length < 3) {
+                showError('Mindestens 3 Teilnehmer erforderlich.');
+                return;
+            }
+
+            // Build score matrix
+            const n = participants.length;
+            const scores = [];
+            const matchDetails = {};
+
+            for (let i = 0; i < n; i++) {
+                scores[i] = [];
+                for (let j = 0; j < n; j++) {
+                    const result = calculateMatchScore(participants[i], participants[j]);
+                    scores[i][j] = typeof result === 'object' ? result.score : result;
+                    matchDetails[`${i}-${j}`] = typeof result === 'object' ? result : { score: result, matchingTags: [] };
+                }
+            }
+
+            // Find optimal assignment using Hungarian-like greedy algorithm
+            const assignment = findOptimalAssignment(scores, n);
+
+            if (!assignment) {
+                showError('Keine gueltige Zuordnung moeglich. Bitte versuche es erneut.');
+                return;
+            }
+
+            // Build results
+            currentAssignments = assignment.map((receiverIdx, giverIdx) => {
+                const giver = participants[giverIdx];
+                const receiver = participants[receiverIdx];
+                const details = matchDetails[`${giverIdx}-${receiverIdx}`];
+
+                return {
+                    giver: giver.name,
+                    giverData: giver,
+                    receiver: receiver.name,
+                    receiverData: receiver,
+                    score: details.score,
+                    matchingTags: details.matchingTags
+                };
+            });
+
+            hideError();
+            showResults(currentAssignments, true);
+        }
+
+        function findOptimalAssignment(scores, n) {
+            // Greedy algorithm with backtracking for valid derangement
+            let bestAssignment = null;
+            let bestScore = -Infinity;
+
+            for (let attempt = 0; attempt < 100; attempt++) {
+                const assignment = new Array(n).fill(-1);
+                const used = new Set();
+
+                // Create shuffled order for givers
+                const giverOrder = [...Array(n).keys()];
+                for (let i = n - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [giverOrder[i], giverOrder[j]] = [giverOrder[j], giverOrder[i]];
+                }
+
+                let valid = true;
+                for (const giver of giverOrder) {
+                    // Find best available receiver
+                    let bestReceiver = -1;
+                    let bestReceiverScore = -Infinity;
+
+                    for (let receiver = 0; receiver < n; receiver++) {
+                        if (receiver !== giver && !used.has(receiver)) {
+                            const score = scores[giver][receiver];
+                            if (score > bestReceiverScore) {
+                                bestReceiverScore = score;
+                                bestReceiver = receiver;
+                            }
+                        }
+                    }
+
+                    if (bestReceiver === -1) {
+                        valid = false;
+                        break;
+                    }
+
+                    assignment[giver] = bestReceiver;
+                    used.add(bestReceiver);
+                }
+
+                if (valid) {
+                    const totalScore = assignment.reduce((sum, r, g) => sum + scores[g][r], 0);
+                    if (totalScore > bestScore) {
+                        bestScore = totalScore;
+                        bestAssignment = [...assignment];
+                    }
+                }
+            }
+
+            return bestAssignment;
+        }
+
+        // Simple mode (random)
+        function generateSimpleAssignments() {
+            const textarea = document.getElementById('simpleNames');
+            const names = textarea.value
+                .split('\n')
+                .map(name => name.trim())
+                .filter(name => name.length > 0);
+
+            if (names.length < 3) {
+                showSimpleError('Mindestens 3 Namen erforderlich.');
+                return;
+            }
+
+            const uniqueNames = [...new Set(names)];
+            if (uniqueNames.length !== names.length) {
+                showSimpleError('Keine doppelten Namen erlaubt.');
+                return;
+            }
+
+            const assignments = generateDerangement(names);
+            if (!assignments) {
+                showSimpleError('Fehler bei der Zulosung.');
+                return;
+            }
+
+            currentAssignments = assignments;
+            hideSimpleError();
+            showResults(assignments, false);
+        }
+
+        function generateDerangement(names) {
+            const n = names.length;
+            let receivers = [...names];
+
+            for (let attempt = 0; attempt < 100; attempt++) {
+                for (let i = n - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [receivers[i], receivers[j]] = [receivers[j], receivers[i]];
+                }
+
+                let valid = true;
+                for (let i = 0; i < n; i++) {
+                    if (names[i] === receivers[i]) {
+                        valid = false;
+                        break;
+                    }
+                }
+
+                if (valid) {
+                    return names.map((giver, i) => ({
+                        giver: giver,
+                        receiver: receivers[i],
+                        score: 0,
+                        matchingTags: []
+                    }));
+                }
+            }
+
+            return null;
+        }
+
+        // Display results
+        function showResults(assignments, isSmart) {
+            document.getElementById('modeToggle').style.display = 'none';
+            document.getElementById('smartInputSection').classList.remove('active');
+            document.getElementById('simpleInputSection').classList.remove('active');
+            document.getElementById('resultsSection').classList.add('active');
+
+            const intro = document.getElementById('resultsIntro');
+            const qualitySummary = document.getElementById('matchQualitySummary');
+
+            if (isSmart) {
+                const avgScore = assignments.reduce((sum, a) => sum + a.score, 0) / assignments.length;
+                const goodMatches = assignments.filter(a => a.matchingTags.length > 0).length;
+
+                intro.innerHTML = `
+                    <h2>Matching abgeschlossen!</h2>
+                    <p>Die Zuordnungen wurden basierend auf gemeinsamen Interessen optimiert.</p>
+                `;
+
+                qualitySummary.innerHTML = `
+                    <div class="quality-stat">
+                        <div class="number">${goodMatches}/${assignments.length}</div>
+                        <div class="label">Matches mit Uebereinstimmung</div>
+                    </div>
+                `;
+            } else {
+                intro.innerHTML = `
+                    <h2>Zulosung abgeschlossen!</h2>
+                    <p>Die Zuordnungen wurden zufaellig erstellt.</p>
+                `;
+                qualitySummary.innerHTML = '';
+            }
+
+            // Populate assignment list
+            const list = document.getElementById('assignmentList');
+            list.innerHTML = assignments.map(a => {
+                const scoreClass = a.matchingTags.length >= 2 ? 'excellent' :
+                                   a.matchingTags.length === 1 ? 'good' : 'fair';
+                const scoreLabel = a.matchingTags.length >= 2 ? 'Super Match' :
+                                   a.matchingTags.length === 1 ? 'Gutes Match' : 'Zufaellig';
+
+                return `
+                    <li class="assignment-item">
+                        <div class="assignment-header">
+                            <span class="gift-icon">🎁</span>
+                            <span class="assignment-names">
+                                <span class="giver">${escapeHtml(a.giver)}</span>
+                                <span class="arrow">→</span>
+                                <span class="receiver">${escapeHtml(a.receiver)}</span>
+                            </span>
+                            ${isSmart ? `<span class="match-score ${scoreClass}">${scoreLabel}</span>` : ''}
+                        </div>
+                        ${isSmart && a.matchingTags.length > 0 ? `
+                            <div class="match-explanation">
+                                <strong>${escapeHtml(a.giver)}</strong> kann gut zu
+                                <strong>${escapeHtml(a.receiver)}s</strong> Interessen schenken:
+                                <div class="matching-interests">
+                                    ${a.matchingTags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+                                </div>
+                            </div>
+                        ` : isSmart ? `
+                            <div class="match-explanation">
+                                Keine direkten Uebereinstimmungen gefunden - eine Ueberraschung!
+                            </div>
+                        ` : ''}
+                    </li>
+                `;
+            }).join('');
+
+            // Populate select dropdown
+            const select = document.getElementById('personSelect');
+            select.innerHTML = '<option value="">-- Name auswaehlen --</option>' +
+                assignments.map(a => `<option value="${escapeHtml(a.giver)}">${escapeHtml(a.giver)}</option>`).join('');
+
+            updateShareUrl();
+        }
+
+        function toggleView(view) {
+            const buttons = document.querySelectorAll('.toggle-btn');
+            const allView = document.getElementById('allView');
+            const individualView = document.getElementById('individualView');
+
+            buttons.forEach(btn => btn.classList.remove('active'));
+
+            if (view === 'all') {
+                buttons[0].classList.add('active');
+                allView.style.display = 'block';
+                individualView.classList.remove('active');
+            } else {
+                buttons[1].classList.add('active');
+                allView.style.display = 'none';
+                individualView.classList.add('active');
+            }
+        }
+
+        function revealAssignment() {
+            const select = document.getElementById('personSelect');
+            const card = document.getElementById('revealCard');
+            const nameDisplay = document.getElementById('revealName');
+            const hintContent = document.getElementById('revealHintContent');
+
+            if (!select.value) {
+                card.classList.remove('active');
+                return;
+            }
+
+            const assignment = currentAssignments.find(a => a.giver === select.value);
+            if (assignment) {
+                nameDisplay.textContent = assignment.receiver;
+
+                // Show hints if available
+                if (assignment.receiverData && assignment.receiverData.interests.length > 0) {
+                    hintContent.innerHTML = `
+                        <strong>${escapeHtml(assignment.receiver)}</strong> interessiert sich fuer:
+                        ${assignment.receiverData.interests.join(', ')}
+                    `;
+                    document.getElementById('revealHint').style.display = 'block';
+                } else if (assignment.matchingTags && assignment.matchingTags.length > 0) {
+                    hintContent.innerHTML = `Gemeinsame Interessen: ${assignment.matchingTags.join(', ')}`;
+                    document.getElementById('revealHint').style.display = 'block';
+                } else {
+                    document.getElementById('revealHint').style.display = 'none';
+                }
+
+                card.classList.add('active');
+            }
+        }
+
+        function updateShareUrl() {
+            // Create shareable data (without full participant data for privacy)
+            const shareData = currentAssignments.map(a => ({
+                giver: a.giver,
+                receiver: a.receiver,
+                matchingTags: a.matchingTags || [],
+                receiverInterests: a.receiverData ? a.receiverData.interests : []
+            }));
+
+            const data = btoa(encodeURIComponent(JSON.stringify(shareData)));
+            const url = window.location.origin + window.location.pathname + '?d=' + data;
+            document.getElementById('shareUrl').value = url;
+        }
+
+        function copyShareUrl() {
+            const input = document.getElementById('shareUrl');
+            input.select();
+            document.execCommand('copy');
+            showToast('Link kopiert!');
+        }
+
+        function checkUrlForData() {
+            const params = new URLSearchParams(window.location.search);
+            const data = params.get('d');
+
+            if (data) {
+                try {
+                    const assignments = JSON.parse(decodeURIComponent(atob(data)));
+                    currentAssignments = assignments.map(a => ({
+                        ...a,
+                        receiverData: a.receiverInterests ? { interests: a.receiverInterests } : null
+                    }));
+                    showResults(currentAssignments, currentAssignments.some(a => a.matchingTags && a.matchingTags.length > 0));
+                    toggleView('individual');
+                } catch (e) {
+                    console.error('Invalid data in URL');
+                }
+            }
+        }
+
+        function resetApp() {
+            document.getElementById('modeToggle').style.display = 'flex';
+            document.getElementById('resultsSection').classList.remove('active');
+
+            if (currentMode === 'smart') {
+                document.getElementById('smartInputSection').classList.add('active');
+            } else {
+                document.getElementById('simpleInputSection').classList.add('active');
+            }
+
+            participants = [];
+            currentAssignments = [];
+            updateParticipantsList();
+            document.getElementById('simpleNames').value = '';
+            document.getElementById('revealCard').classList.remove('active');
+            document.getElementById('personSelect').value = '';
+
+            window.history.replaceState({}, '', window.location.pathname);
+            toggleView('all');
+        }
+
+        // Error handling
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+        }
+
+        function hideError() {
+            document.getElementById('error').classList.remove('active');
+        }
+
+        function showSimpleError(message) {
+            const errorDiv = document.getElementById('simpleError');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+        }
+
+        function hideSimpleError() {
+            document.getElementById('simpleError').classList.remove('active');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('active');
+            setTimeout(() => toast.classList.remove('active'), 2000);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
